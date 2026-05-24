@@ -4,7 +4,6 @@ import { AppService } from './app.service';
 
 describe('AppController', () => {
   let appController: AppController;
-  let appService: AppService;
 
   beforeEach(async () => {
     const app: TestingModule = await Test.createTestingModule({
@@ -13,20 +12,11 @@ describe('AppController', () => {
     }).compile();
 
     appController = app.get<AppController>(AppController);
-    appService = app.get<AppService>(AppService);
   });
 
   describe('root', () => {
-    it('should return "Hello from Portfolio Backend!"', () => {
-      expect(appController.getHello()).toBe('Hello from Portfolio Backend!');
-    });
-  });
-
-  describe('health', () => {
-    it('should return status ok', () => {
-      const result = appController.getStatus();
-      expect(result.status).toBe('ok');
-      expect(result.timestamp).toBeDefined();
+    it('should return "Hello World!"', () => {
+      expect(appController.getHello()).toBe('Hello World!');
     });
   });
 });

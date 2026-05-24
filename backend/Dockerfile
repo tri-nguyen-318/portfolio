@@ -1,46 +1,37 @@
-# Build stage
-FROM node:18-alpine AS builder
+# syntax=docker/dockerfile:1
 
-WORKDIR /app
+FROM node:18-alpine AS deps
+WORKDIR /usr/src/app
 
-# Copy package files
+# Copy dependency manifests first for better cache reuse.
 COPY package*.json ./
 
-# Install dependencies
-RUN npm ci
+# Install all dependencies, including devDependencies for the build.
+RUN npm install
 
-# Copy source code
+FROM node:18-alpine AS build
+WORKDIR /usr/src/app
+
+COPY --from=deps /usr/src/app/node_modules ./node_modules
 COPY . .
 
-# Build application
+# Build the NestJS application into dist/.
 RUN npm run build
 
-# Runtime stage
-FROM node:18-alpine
+FROM node:18-alpine AS production
+WORKDIR /usr/src/app
 
-WORKDIR /app
+# Set production mode and reduce image size.
+ENV NODE_ENV=production
 
-# Copy package files
 COPY package*.json ./
+RUN npm install --production
 
-# Install production dependencies only
-RUN npm ci --only=production && npm cache clean --force
+COPY --from=build /usr/src/app/dist ./dist
 
-# Copy built application from builder
-COPY --from=builder /app/dist ./dist
+# Use a non-root user for runtime.
+USER node
 
-# Create non-root user
-RUN addgroup -g 1001 -S nodejs && \
-    adduser -S nodejs -u 1001
-
-USER nodejs
-
-# Expose port
 EXPOSE 3000
+CMD ["node", "dist/main.js"]
 
-# Health check
-HEALTHCHECK --interval=30s --timeout=3s --start-period=40s --retries=3 \
-  CMD node -e "require('http').get('http://localhost:3000/health', (r) => {if (r.statusCode !== 200) throw new Error(r.statusCode)})"
-
-# Start application
-CMD ["node", "dist/main"]
